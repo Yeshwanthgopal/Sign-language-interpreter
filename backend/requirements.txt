@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+python-socketio
+numpy
+python-dotenv
+google-genai
+transformers
+torch
+google-generativeai
+python-dotenv

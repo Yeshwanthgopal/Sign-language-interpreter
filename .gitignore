@@ -1,0 +1,40 @@
+# Python / Backend
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+env/
+.venv/
+.env
+
+# Large Files & ML Models
+*.npz
+*.onnx
+*.tflite
+*.h5
+*.pb
+*.keras
+*.zip
+*.mp4
+*.pkl
+*.pt
+_saved_model_tmp/
+hand_landmarker.task
+models/
+kaggle_dataset/
+WLASL_parsed_data.json
+WLASL_v0.3.json
+backend_debug.log
+WLASL_parsed_data.json
+WLASL_v0.3.json
+
+# Node / Frontend
+node_modules/
+npm-debug.log
+yarn-error.log
+dist/
+build/
+
+# OS Files
+.DS_Store
+Thumbs.db
