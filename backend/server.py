@@ -59,8 +59,9 @@ class LLMContextAgent:
         # If word is None (silence/resting), check if we should trigger LLM
         self.noise_count[sid] = self.noise_count.get(sid, 0) + 1
         
-        # 15 consecutive noise batches (at 5 frames/batch) = 75 frames = ~2.5 seconds of resting
-        if self.noise_count[sid] >= 15 and len(self.buffer[sid]) > 0 and not self.is_generating.get(sid):
+        # 6 consecutive noise batches = ~600ms of resting at effective max network framerate. 
+        # Snappy response!
+        if self.noise_count[sid] >= 6 and len(self.buffer[sid]) > 0 and not self.is_generating.get(sid):
             # Trigger generation!
             self.is_generating[sid] = True
             words_to_translate = list(self.buffer[sid])
@@ -79,7 +80,7 @@ class LLMContextAgent:
             
         words_str = " ".join(words)
         messages = [
-            {"role": "system", "content": "Translate the ASL signs to a minimal English sentence. Do NOT hallucinate extra words. ASL uses 'food' to mean 'eat' when acting as a verb. If the signs already form a natural English sentence, output them exactly as they are without changing any words.\n\nExamples:\nASL: you want food -> Do you want to eat?\nASL: I hungry pizza -> I am hungry for pizza.\nASL: please food icecream -> Please eat ice cream.\nASL: I like food -> I like to eat.\nASL: hello how are you -> Hello, how are you?"},
+            {"role": "system", "content": "Translate the ASL signs to a minimal English sentence. Do NOT hallucinate extra words. ASL uses 'food' to mean 'eat' when acting as a verb. If the signs start with 'you want', format it as a question (e.g., 'Do you want...'). If the signs already form a natural English sentence, output them exactly as they are without changing any words.\n\nRespond ONLY with the translated English sentence. No introductory or concluding remarks.\n\nExamples:\nASL: you want food -> Do you want to eat?\nASL: you want food icecream -> Do you want to eat ice cream?\nASL: I hungry pizza -> I am hungry for pizza.\nASL: please food icecream -> Please eat ice cream.\nASL: I like food -> I like to eat.\nASL: hello how are you -> Hello, how are you?"},
             {"role": "user", "content": f"ASL: {words_str}"}
         ]
         
@@ -88,8 +89,15 @@ class LLMContextAgent:
             inputs = self.tokenizer(text, return_tensors="pt").to(self.model.device)
             
             outputs = self.model.generate(**inputs, max_new_tokens=30, do_sample=False)
-            res = self.tokenizer.decode(outputs[0][inputs.input_ids.shape[1]:], skip_special_tokens=True)
-            return res.strip()
+            res = self.tokenizer.decode(outputs[0][inputs.input_ids.shape[1]:], skip_special_tokens=True).strip()
+            
+            # Post-processing for stubborn small LLM behaviors
+            if res.lower().startswith("you want"):
+                res = "Do you want" + res[8:]
+                if not res.endswith("?"):
+                    res = res.rstrip(".") + "?"
+                    
+            return res
         except Exception as e:
             print(f"[NLP ERROR] {e}")
             return " ".join(words).capitalize() + "."
@@ -149,8 +157,8 @@ def get_kaggle_smoothed(sid, raw_word, conf, threshold=0.35):
         client_kaggle_history[sid] = []
         return raw_word, max(c1, c2, c3)
         
-    # If confidence is exceptionally high (> 0.75), trigger immediately without history
-    if conf > 0.75:
+    # If confidence is exceptionally high (> 0.60), trigger immediately without history
+    if conf > 0.60:
         client_kaggle_history[sid] = []
         return raw_word, conf
         

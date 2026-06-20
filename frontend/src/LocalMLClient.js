@@ -53,12 +53,17 @@ export class LocalMLClient {
 
     sendSequence(sequenceArray) {
         if (!this.isConnected) return;
+        if (this.isProcessing) return; // Prevent network flooding!
         
         if (!sequenceArray || sequenceArray.length === 0) return;
 
-        this.onStatus(`Sending ${sequenceArray.length} frames...`);
-        // console.log(`Sending sequence of length ${sequenceArray.length} to backend`);
+        this.isProcessing = true;
         
+        // Failsafe: if backend drops the packet, unlock after 1000ms so it doesn't freeze permanently
+        if (this.processTimeout) clearTimeout(this.processTimeout);
+        this.processTimeout = setTimeout(() => { this.isProcessing = false; }, 1000);
+
+        this.onStatus(`Sending ${sequenceArray.length} frames...`);
         // Send the raw sequence array to local Python backend via WebSockets
         this.socket.emit('video_sequence', sequenceArray);
     }
